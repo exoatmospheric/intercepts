@@ -10,7 +10,7 @@
     "new": "node scripts/new-post.mjs",
     "scan:secrets": "gitleaks dir --redact --verbose --no-banner --config .gitleaks.toml .",
     "preview": "wrangler dev",
-    "deploy": "node scripts/build.mjs && wrangler deploy"
+    "deploy": "node scripts/deploy.mjs"
   },
   "devDependencies": {
     "gray-matter": "^4.0.3",

@@ -452,6 +452,20 @@ main.shell-wrap {
   transform: translateY(-2px);
 }
 
+.sq-icon {
+  width: 36px;
+  padding: 0;
+  color: var(--ink-secondary);
+}
+
+.sq-icon:hover {
+  color: var(--ink-primary);
+}
+
+.sq-icon svg {
+  display: block;
+}
+
 .btn-lime {
   display: inline-flex;
   align-items: center;

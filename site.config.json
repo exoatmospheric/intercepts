@@ -23,5 +23,9 @@
     "body": "Researching and building autonomous security detection and remediation workflows while trying to build hyper-focused open security models.",
     "tone": "amber"
   },
+  "social": {
+    "github": "https://github.com/exoatmospheric",
+    "linkedin": "https://www.linkedin.com/in/jpksecurity"
+  },
   "defaultTheme": "dark"
 }
