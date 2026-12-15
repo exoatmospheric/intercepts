@@ -4,6 +4,8 @@
   "subtitle": "Just a security architect and his thoughts.",
   "description": "Research publications, build logs, notes, and reflections on the changing cyber defense landscape.",
   "favicon": "/static_img/crest-lime-clean.svg",
+  "ogImage": "/static_img/crest-lime-clean.png",
+  "ogImageAlt": "exoatmospheric intercepts crest",
   "hero": {
     "line1": "Musings while building for the",
     "punchline": "agentic security era.",

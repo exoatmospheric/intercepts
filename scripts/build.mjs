@@ -60,15 +60,132 @@ function formatRssDate(dateStr) {
   return Number.isNaN(d.getTime()) ? new Date().toUTCString() : d.toUTCString();
 }
 
-function estimateReadTime(text) {
-  const words = text
+function countWords(text) {
+  return text
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/[#>*_`[\]()-]/g, " ")
     .trim()
     .split(/\s+/)
     .filter(Boolean).length;
+}
+
+function estimateReadTime(text) {
+  const words = countWords(text);
   const mins = Math.max(1, Math.ceil(words / 220));
   return `${mins} min read`;
+}
+
+function resolveUrl(siteUrl, href) {
+  if (!href) return "";
+  if (/^https?:\/\//i.test(href)) return href;
+  const base = siteUrl.replace(/\/$/, "");
+  const clean = href.startsWith("/") ? href : `/${href}`;
+  return `${base}${clean}`;
+}
+
+function serializeJsonLd(data) {
+  return JSON.stringify(data)
+    .replaceAll("<", "\\u003c")
+    .replaceAll(">", "\\u003e")
+    .replaceAll("&", "\\u0026")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+}
+
+function parseImageDimensions(buf) {
+  if (!buf || buf.length < 10) return null;
+
+  // PNG
+  if (
+    buf.length >= 24 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  ) {
+    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  }
+
+  // GIF
+  if (buf.subarray(0, 6).toString("ascii") === "GIF87a" || buf.subarray(0, 6).toString("ascii") === "GIF89a") {
+    return { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8) };
+  }
+
+  // WebP
+  if (
+    buf.length >= 30 &&
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    const chunk = buf.subarray(12, 16).toString("ascii");
+    if (chunk === "VP8 " && buf[23] === 0x9d && buf[24] === 0x01 && buf[25] === 0x2a) {
+      return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+    }
+    if (chunk === "VP8L" && buf.length >= 25) {
+      const bits = buf.readUInt32LE(21);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+    }
+    if (chunk === "VP8X") {
+      return {
+        width: 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16)),
+        height: 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16)),
+      };
+    }
+  }
+
+  // JPEG
+  if (buf[0] === 0xff && buf[1] === 0xd8) {
+    let offset = 2;
+    while (offset + 4 < buf.length) {
+      while (offset < buf.length && buf[offset] !== 0xff) offset += 1;
+      while (offset < buf.length && buf[offset] === 0xff) offset += 1;
+      if (offset >= buf.length) break;
+      const marker = buf[offset];
+      offset += 1;
+      if (marker === 0xd9 || marker === 0xda) break;
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      if (offset + 2 > buf.length) break;
+      const len = buf.readUInt16BE(offset);
+      const isSof =
+        marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+      if (isSof && offset + 7 <= buf.length) {
+        return { width: buf.readUInt16BE(offset + 3), height: buf.readUInt16BE(offset + 5) };
+      }
+      if (len < 2) break;
+      offset += len;
+    }
+  }
+
+  return null;
+}
+
+const imageDimCache = new Map();
+
+function getImageDimensions(href) {
+  if (!href || /^https?:\/\//i.test(href) || !href.startsWith("/")) return null;
+  const cleanHref = href.split(/[?#]/)[0];
+  if (imageDimCache.has(cleanHref)) return imageDimCache.get(cleanHref);
+
+  let dims = null;
+  try {
+    const decoded = decodeURIComponent(cleanHref).replace(/^\/+/, "");
+    const absPath = path.resolve(PUBLIC_DIR, decoded);
+    if (absPath.startsWith(PUBLIC_DIR + path.sep) && fs.existsSync(absPath)) {
+      const fd = fs.openSync(absPath, "r");
+      try {
+        const buf = Buffer.alloc(65536);
+        const bytesRead = fs.readSync(fd, buf, 0, buf.length, 0);
+        dims = parseImageDimensions(buf.subarray(0, bytesRead));
+      } finally {
+        fs.closeSync(fd);
+      }
+    }
+  } catch {
+    dims = null;
+  }
+
+  imageDimCache.set(cleanHref, dims);
+  return dims;
 }
 
 function resolveTone(tone, topic) {
@@ -201,10 +318,13 @@ function renderMarkdown(rawMd) {
     const safeHref = escapeHtml(href || "");
     const safeAlt = escapeHtml(text || "");
     const caption = (title || text || "").trim();
+    const dims = getImageDimensions(href || "");
+    const dimAttrs = dims ? ` width="${dims.width}" height="${dims.height}"` : "";
+    const imgTag = `<img src="${safeHref}" alt="${safeAlt}"${dimAttrs} loading="lazy" decoding="async" />`;
     if (caption) {
-      return `<figure><img src="${safeHref}" alt="${safeAlt}" loading="lazy" /><figcaption>${escapeHtml(caption)}</figcaption></figure>`;
+      return `<figure>${imgTag}<figcaption>${escapeHtml(caption)}</figcaption></figure>`;
     }
-    return `<img src="${safeHref}" alt="${safeAlt}" loading="lazy" />`;
+    return imgTag;
   };
 
   marked.use({ renderer });
@@ -214,7 +334,7 @@ function renderMarkdown(rawMd) {
 
 function renderAvatar(author) {
   if (author.avatarUrl) {
-    return `<span class="site-avatar"><img src="${escapeHtml(author.avatarUrl)}" alt="${escapeHtml(author.avatarAlt || author.name)}" /></span>`;
+    return `<span class="site-avatar"><img src="${escapeHtml(author.avatarUrl)}" alt="${escapeHtml(author.avatarAlt || author.name)}" width="38" height="38" decoding="async" /></span>`;
   }
   return `<span class="site-avatar" aria-hidden="true"><span>${escapeHtml(author.avatarInitials || "AU")}</span><i class="avatar-pip"></i></span>`;
 }
@@ -238,6 +358,22 @@ function renderSocialLinks(social = {}) {
   return links.join("\n          ");
 }
 
+function buildAuthorSchema(config, authorName) {
+  const name = authorName || config.author?.name || config.title;
+  const isSiteAuthor = !authorName || authorName === config.author?.name;
+  const schema = {
+    "@type": "Person",
+    name,
+  };
+  if (isSiteAuthor) {
+    if (config.author?.role) schema.jobTitle = config.author.role;
+    if (config.author?.avatarUrl) schema.image = resolveUrl(config.siteUrl, config.author.avatarUrl);
+    const sameAs = Object.values(config.social || {}).filter(Boolean);
+    if (sameAs.length > 0) schema.sameAs = sameAs;
+  }
+  return schema;
+}
+
 function renderLayout({
   config,
   pageTitle,
@@ -245,13 +381,95 @@ function renderLayout({
   canonicalPath,
   activeNav,
   ogType = "website",
+  ogImage,
+  ogImageAlt,
+  articleMeta,
+  jsonLd,
+  noindex = false,
   body,
 }) {
   const fullTitle = pageTitle ? `${pageTitle} · ${config.title}` : `${config.title} · ${config.subtitle}`;
-  const canonicalUrl = `${config.siteUrl.replace(/\/$/, "")}${canonicalPath}`;
+  const metaDesc = description || config.description;
+  const canonicalUrl = canonicalPath ? resolveUrl(config.siteUrl, canonicalPath) : "";
   const defaultTheme = config.defaultTheme === "light" ? "light" : "dark";
   const faviconHref = config.favicon || "/static_img/crest-lime-clean.svg";
   const faviconType = faviconHref.endsWith(".svg") ? ' type="image/svg+xml"' : "";
+
+  const resolvedOgImageHref = ogImage || config.ogImage || config.author?.avatarUrl || "";
+  const resolvedOgImageUrl = resolvedOgImageHref ? resolveUrl(config.siteUrl, resolvedOgImageHref) : "";
+  const resolvedOgImageAlt = ogImageAlt || (ogImage ? pageTitle || config.title : config.ogImageAlt || config.title);
+  const ogDims = getImageDimensions(resolvedOgImageHref);
+  const twitterCard =
+    ogDims && ogDims.width >= 600 && ogDims.width / ogDims.height >= 1.4
+      ? "summary_large_image"
+      : "summary";
+
+  const articleTags =
+    ogType === "article" && articleMeta
+      ? [
+          articleMeta.publishedTime
+            ? `  <meta property="article:published_time" content="${escapeHtml(articleMeta.publishedTime)}" />`
+            : "",
+          articleMeta.modifiedTime
+            ? `  <meta property="article:modified_time" content="${escapeHtml(articleMeta.modifiedTime)}" />`
+            : "",
+          articleMeta.author
+            ? `  <meta property="article:author" content="${escapeHtml(articleMeta.author)}" />`
+            : "",
+          articleMeta.section
+            ? `  <meta property="article:section" content="${escapeHtml(articleMeta.section)}" />`
+            : "",
+          ...(articleMeta.tags || []).map(
+            (t) => `  <meta property="article:tag" content="${escapeHtml(t)}" />`
+          ),
+        ].filter(Boolean)
+      : [];
+
+  const ogImageTags = resolvedOgImageUrl
+    ? [
+        `  <meta property="og:image" content="${escapeHtml(resolvedOgImageUrl)}" />`,
+        ogDims ? `  <meta property="og:image:width" content="${ogDims.width}" />` : "",
+        ogDims ? `  <meta property="og:image:height" content="${ogDims.height}" />` : "",
+        resolvedOgImageAlt
+          ? `  <meta property="og:image:alt" content="${escapeHtml(resolvedOgImageAlt)}" />`
+          : "",
+      ].filter(Boolean)
+    : [];
+
+  const twitterImageTags = resolvedOgImageUrl
+    ? [
+        `  <meta name="twitter:image" content="${escapeHtml(resolvedOgImageUrl)}" />`,
+        resolvedOgImageAlt
+          ? `  <meta name="twitter:image:alt" content="${escapeHtml(resolvedOgImageAlt)}" />`
+          : "",
+      ].filter(Boolean)
+    : [];
+
+  const jsonLdTag = jsonLd
+    ? `  <script type="application/ld+json">${serializeJsonLd(jsonLd)}</script>`
+    : "";
+
+  const extraHeadLines = [
+    noindex ? `  <meta name="robots" content="noindex, follow" />` : "",
+    canonicalUrl ? `  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />` : "",
+    `  <link rel="alternate" type="application/rss+xml" title="${escapeHtml(config.title)}" href="/rss.xml" />`,
+    `  <meta property="og:site_name" content="${escapeHtml(config.title)}" />`,
+    `  <meta property="og:locale" content="en_US" />`,
+    `  <meta property="og:title" content="${escapeHtml(fullTitle)}" />`,
+    `  <meta property="og:description" content="${escapeHtml(metaDesc)}" />`,
+    `  <meta property="og:type" content="${escapeHtml(ogType)}" />`,
+    canonicalUrl ? `  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />` : "",
+    ...ogImageTags,
+    ...articleTags,
+    `  <meta name="twitter:card" content="${twitterCard}" />`,
+    `  <meta name="twitter:title" content="${escapeHtml(fullTitle)}" />`,
+    `  <meta name="twitter:description" content="${escapeHtml(metaDesc)}" />`,
+    ...twitterImageTags,
+    jsonLdTag,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   const navItems = [
     { key: "home", label: "Intercepts", href: "/" },
     { key: "topics", label: "Topics", href: "/topics/" },
@@ -265,15 +483,9 @@ function renderLayout({
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(fullTitle)}</title>
-  <meta name="description" content="${escapeHtml(description || config.description)}" />
+  <meta name="description" content="${escapeHtml(metaDesc)}" />
   <link rel="icon" href="${escapeHtml(faviconHref)}"${faviconType} />
-  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
-  <link rel="alternate" type="application/rss+xml" title="${escapeHtml(config.title)}" href="/rss.xml" />
-  <meta property="og:title" content="${escapeHtml(fullTitle)}" />
-  <meta property="og:description" content="${escapeHtml(description || config.description)}" />
-  <meta property="og:type" content="${ogType}" />
-  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
-  <meta name="twitter:card" content="summary" />
+${extraHeadLines}
   <meta name="theme-color" content="${defaultTheme === "light" ? "#ebe9ed" : "#111215"}" />
   <link rel="preload" href="/fonts/instrument-sans-var-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/pixelify-sans-var-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -350,7 +562,7 @@ function renderPostCard(post) {
   return `<a href="${post.url}" class="card" data-post-card data-post-topic="${escapeHtml(post.topic)}">
   <div class="card-meta">
     <span class="tag" data-tone="${post.tone}">${escapeHtml(post.topic)}</span>
-    <span class="meta-date">${escapeHtml(post.date)}</span>
+    <time class="meta-date" datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>
   </div>
   <h3 class="card-title">${escapeHtml(post.title)}</h3>
   <p class="card-dek">${escapeHtml(post.summary)}</p>
@@ -372,7 +584,7 @@ function renderHomePage(config, posts, topics) {
           <div>
             <div class="card-meta">
               <span class="tag" data-tone="${featured.tone}">Featured · ${escapeHtml(featured.topic)}</span>
-              <span class="meta-date">${escapeHtml(featured.date)} / ${escapeHtml(featured.readTime.toUpperCase())}</span>
+              <span class="meta-date"><time datetime="${escapeHtml(featured.date)}">${escapeHtml(featured.date)}</time> / ${escapeHtml(featured.readTime.toUpperCase())}</span>
             </div>
             <h2 class="card-title">${escapeHtml(featured.title)}</h2>
             <p class="card-dek">${escapeHtml(featured.summary)}</p>
@@ -447,12 +659,23 @@ function renderHomePage(config, posts, topics) {
     </div>
   `;
 
+  const homeJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: config.title,
+    url: resolveUrl(config.siteUrl, "/"),
+    description: config.description,
+    inLanguage: "en",
+    author: buildAuthorSchema(config),
+  };
+
   return renderLayout({
     config,
     pageTitle: "",
     description: config.description,
     canonicalPath: "/",
     activeNav: "home",
+    jsonLd: homeJsonLd,
     body,
   });
 }
@@ -477,7 +700,8 @@ function renderPostPage(config, post, prevPost, nextPost) {
 
   const metaLines = [
     post.series ? `Series: ${escapeHtml(post.series)}` : null,
-    `Published: ${escapeHtml(post.date)}`,
+    `Published: <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>`,
+    post.updated ? `Updated: <time datetime="${escapeHtml(post.updated)}">${escapeHtml(post.updated)}</time>` : null,
     `Reading time: ${escapeHtml(post.readTime)}`,
   ]
     .filter(Boolean)
@@ -531,7 +755,7 @@ function renderPostPage(config, post, prevPost, nextPost) {
       <header class="post-masthead">
         <div class="card-meta" style="margin-bottom:0">
           <span class="tag" data-tone="${post.tone}">${escapeHtml(post.topic)}</span>
-          <span class="meta-date">${escapeHtml(post.date)} / ${escapeHtml(post.readTime.toUpperCase())} / INTERCEPT ${post.num}</span>
+          <span class="meta-date"><time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time> / ${escapeHtml(post.readTime.toUpperCase())} / INTERCEPT ${post.num}</span>
         </div>
         <h1>${escapeHtml(post.title)}</h1>
         ${post.summary ? `<p class="post-masthead-dek">${escapeHtml(post.summary)}</p>` : ""}
@@ -570,6 +794,30 @@ function renderPostPage(config, post, prevPost, nextPost) {
     </div>
   `;
 
+  const postUrl = resolveUrl(config.siteUrl, post.url);
+  const postImageHref = post.ogImage || config.ogImage || config.author?.avatarUrl || "";
+  const postImageUrl = postImageHref ? resolveUrl(config.siteUrl, postImageHref) : "";
+  const postJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title,
+    description: post.summary || config.description,
+    url: postUrl,
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": postUrl,
+    },
+    datePublished: post.date,
+    dateModified: post.updated || post.date,
+    inLanguage: "en",
+    articleSection: post.topic,
+    wordCount: post.wordCount,
+    author: buildAuthorSchema(config, post.author),
+    publisher: buildAuthorSchema(config),
+  };
+  if (postImageUrl) postJsonLd.image = postImageUrl;
+  if (post.tags.length > 0) postJsonLd.keywords = post.tags;
+
   return renderLayout({
     config,
     pageTitle: post.title,
@@ -577,6 +825,16 @@ function renderPostPage(config, post, prevPost, nextPost) {
     canonicalPath: post.url,
     activeNav: "home",
     ogType: "article",
+    ogImage: post.ogImage,
+    ogImageAlt: post.ogImage ? post.ogImageAlt || post.title : "",
+    articleMeta: {
+      publishedTime: post.date,
+      modifiedTime: post.updated || "",
+      author: post.author || config.author?.name || "",
+      section: post.topic,
+      tags: post.tags,
+    },
+    jsonLd: postJsonLd,
     body,
   });
 }
@@ -606,12 +864,26 @@ function renderTopicsPage(config, posts, topics) {
     <div class="group-stack">${sections}</div>
   `;
 
+  const topicsDesc = `Topics covered on ${config.title}.`;
   return renderLayout({
     config,
     pageTitle: "Topics",
-    description: `Topics covered on ${config.title}.`,
+    description: topicsDesc,
     canonicalPath: "/topics/",
     activeNav: "topics",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: `Topics · ${config.title}`,
+      description: topicsDesc,
+      url: resolveUrl(config.siteUrl, "/topics/"),
+      inLanguage: "en",
+      isPartOf: {
+        "@type": "WebSite",
+        name: config.title,
+        url: resolveUrl(config.siteUrl, "/"),
+      },
+    },
     body,
   });
 }
@@ -656,12 +928,26 @@ function renderSeriesPage(config, posts) {
     <div class="group-stack">${sections || empty}</div>
   `;
 
+  const seriesDesc = `Multi-part series on ${config.title}.`;
   return renderLayout({
     config,
     pageTitle: "Series",
-    description: `Multi-part series on ${config.title}.`,
+    description: seriesDesc,
     canonicalPath: "/series/",
     activeNav: "series",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: `Series · ${config.title}`,
+      description: seriesDesc,
+      url: resolveUrl(config.siteUrl, "/series/"),
+      inLanguage: "en",
+      isPartOf: {
+        "@type": "WebSite",
+        name: config.title,
+        url: resolveUrl(config.siteUrl, "/"),
+      },
+    },
     body,
   });
 }
@@ -682,8 +968,9 @@ function renderNotFoundPage(config) {
     config,
     pageTitle: "Not Found",
     description: "Page not found.",
-    canonicalPath: "/404.html",
+    canonicalPath: null,
     activeNav: "",
+    noindex: true,
     body,
   });
 }
@@ -719,11 +1006,16 @@ ${items}
 
 function renderSitemap(config, posts) {
   const base = config.siteUrl.replace(/\/$/, "");
+  const latestMod = posts
+    .map((p) => p.updated || p.date)
+    .filter(Boolean)
+    .sort()
+    .pop();
   const urls = [
-    { loc: `${base}/`, lastmod: posts[0]?.date },
-    { loc: `${base}/topics/`, lastmod: posts[0]?.date },
-    { loc: `${base}/series/`, lastmod: posts[0]?.date },
-    ...posts.map((p) => ({ loc: `${base}${p.url}`, lastmod: p.date })),
+    { loc: `${base}/`, lastmod: latestMod },
+    { loc: `${base}/topics/`, lastmod: latestMod },
+    { loc: `${base}/series/`, lastmod: latestMod },
+    ...posts.map((p) => ({ loc: `${base}${p.url}`, lastmod: p.updated || p.date })),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -737,8 +1029,18 @@ ${urls
 `;
 }
 
+function renderRobotsTxt(config) {
+  const sitemapUrl = resolveUrl(config.siteUrl, "/sitemap.xml");
+  return `User-agent: *
+Allow: /
+
+Sitemap: ${sitemapUrl}
+`;
+}
+
 export function buildSite() {
   const start = performance.now();
+  imageDimCache.clear();
   const config = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
   if (process.env.SITE_URL) {
     config.siteUrl = process.env.SITE_URL;
@@ -768,6 +1070,8 @@ export function buildSite() {
     const topic = String(data.topic || "Notes").trim();
     const tone = resolveTone(data.tone, topic);
     const date = formatDate(data.date);
+    const updated = data.updated ? formatDate(data.updated) : "";
+    const wordCount = countWords(content);
     const { html, headings } = renderMarkdown(content);
 
     parsed.push({
@@ -776,13 +1080,17 @@ export function buildSite() {
       title: String(data.title || slug),
       summary: String(data.summary || data.description || ""),
       date,
+      updated,
       topic,
       tone,
       tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
       series: data.series ? String(data.series) : "",
       seriesOrder: data.seriesOrder ? Number(data.seriesOrder) : null,
       author: data.author ? String(data.author) : "",
+      ogImage: data.ogImage || data.image ? String(data.ogImage || data.image) : "",
+      ogImageAlt: data.ogImageAlt || data.imageAlt ? String(data.ogImageAlt || data.imageAlt) : "",
       featured: Boolean(data.featured),
+      wordCount,
       readTime: data.readTime ? String(data.readTime) : estimateReadTime(content),
       html,
       headings,
@@ -819,9 +1127,10 @@ export function buildSite() {
     fs.writeFileSync(path.join(outDir, "index.html"), renderPostPage(config, post, prevPost, nextPost));
   });
 
-  // Write RSS, sitemap, and client search index
+  // Write RSS, sitemap, robots.txt, and client search index
   fs.writeFileSync(path.join(DIST_DIR, "rss.xml"), renderRss(config, posts));
   fs.writeFileSync(path.join(DIST_DIR, "sitemap.xml"), renderSitemap(config, posts));
+  fs.writeFileSync(path.join(DIST_DIR, "robots.txt"), renderRobotsTxt(config));
 
   const searchIndex = posts.map((p) => ({
     num: p.num,
