@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Pre-commit hook: refuse to commit staged changes flagged by gitleaks.
+# Installed via .githooks/install.sh (sets core.hooksPath = .githooks).
+set -uo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+CONFIG="${ROOT}/.gitleaks.toml"
+ARGS=(git --pre-commit --staged --redact --verbose --no-banner --config "${CONFIG}")
+
+red()  { printf '\033[31m%s\033[0m\n' "$*" >&2; }
+bold() { printf '\033[1m%s\033[0m\n'  "$*" >&2; }
+
+if command -v gitleaks >/dev/null 2>&1; then
+    gitleaks "${ARGS[@]}" "${ROOT}"
+    status=$?
+elif command -v docker >/dev/null 2>&1 && [[ -d "${ROOT}/.git" ]]; then
+    bold "gitleaks: no local binary, falling back to ghcr.io/gitleaks/gitleaks"
+    docker run --rm -v "${ROOT}:/repo:ro" -w /repo ghcr.io/gitleaks/gitleaks:latest \
+        "${ARGS[@]/${CONFIG}//repo/.gitleaks.toml}" /repo
+    status=$?
+else
+    red "gitleaks is not installed and Docker is unavailable — refusing to commit unscanned."
+    red "Install gitleaks, then re-run your commit:"
+    red "  Arch:    sudo pacman -S gitleaks"
+    red "  macOS:   brew install gitleaks"
+    red "  Go:      go install github.com/zricethezav/gitleaks/v8@latest"
+    red "  Binary:  https://github.com/gitleaks/gitleaks/releases"
+    exit 1
+fi
+
+if [[ $status -ne 0 ]]; then
+    echo >&2
+    red  "✖ Commit blocked: gitleaks flagged a potential secret or sensitive ID in staged changes."
+    bold "  1. Remove the secret/ID from the diff (and rotate if it was a real credential)."
+    bold "  2. If it is a provable false positive, add a narrowly scoped allowlist rule to .gitleaks.toml."
+    bold "  Re-run manually: gitleaks git --pre-commit --staged --verbose --config .gitleaks.toml ."
+    exit "$status"
+fi

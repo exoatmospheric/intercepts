@@ -1,0 +1,27 @@
+{
+  "siteUrl": "https://example.com",
+  "title": "exoatmospheric intercepts",
+  "subtitle": "Just a security architect and his thoughts.",
+  "description": "Research publications, build logs, notes, and reflections on the changing cyber defense landscape.",
+  "favicon": "/static_img/crest-lime-clean.svg",
+  "hero": {
+    "line1": "Musings while building for the",
+    "punchline": "agentic security era.",
+    "subtitle": "Research publications, build logs, notes, and reflections on the changing cyber defense landscape.",
+    "ctaLabel": "Read latest intercept →"
+  },
+  "author": {
+    "name": "James Krause",
+    "role": "Security Architect",
+    "avatarUrl": "/static_img/crest-lime-clean.png",
+    "avatarInitials": "JK",
+    "avatarAlt": "Author avatar"
+  },
+  "focusCard": {
+    "kicker": "Current Focus",
+    "title": "Agentic cyber defense",
+    "body": "Researching and building autonomous security detection and remediation workflows while trying to build hyper-focused open security models.",
+    "tone": "amber"
+  },
+  "defaultTheme": "dark"
+}

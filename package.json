@@ -1,0 +1,21 @@
+{
+  "name": "intercepts-blog",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "new": "node scripts/new-post.mjs",
+    "scan:secrets": "gitleaks dir --redact --verbose --no-banner --config .gitleaks.toml .",
+    "preview": "wrangler dev",
+    "deploy": "node scripts/build.mjs && wrangler deploy"
+  },
+  "devDependencies": {
+    "gray-matter": "^4.0.3",
+    "highlight.js": "^11.11.1",
+    "marked": "^15.0.12",
+    "wrangler": "^4.20.0"
+  }
+}

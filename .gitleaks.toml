@@ -1,0 +1,37 @@
+# Gitleaks configuration — https://github.com/gitleaks/gitleaks#configuration
+# Runs on every commit via .githooks/pre-commit.
+
+title = "Static Blog"
+
+[extend]
+useDefault = true
+
+# Global allowlists (non-secret generated/lock/binary files)
+[[allowlists]]
+description = "Lockfiles, installed dependencies, self-hosted fonts, and compiled output"
+paths = [
+    '''(^|/)node_modules/''',
+    '''(^|/)\.wrangler/''',
+    '''(^|/)dist/''',
+    '''(^|/)pnpm-lock\.yaml$''',
+    '''(^|/)package-lock\.json$''',
+    '''(^|/)yarn\.lock$''',
+    '''\.woff2$''',
+    '''\.(png|jpe?g|webp|gif|ico)$''',
+]
+
+[[allowlists]]
+description = "Documented placeholders in README and example configs"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = [
+    '''(?i)(changeme|change[-_]me|replace[-_]me|your[-_][a-z0-9_-]+|<[a-z0-9_ -]+>|xxx+|example|placeholder|dummy|fake|redacted)''',
+]
+
+# Custom rules for public Cloudflare / Wrangler repos
+[[rules]]
+id = "cloudflare-account-or-zone-id"
+description = "Cloudflare Account ID or Zone ID (32-char hex)"
+regex = '''(?i)(?:account[_-]?id|zone[_-]?id)["'\s:=]+([0-9a-f]{32})\b'''
+secretGroup = 1
+keywords = ["account_id", "account-id", "zone_id", "zone-id", "cloudflare_account_id", "cloudflare_zone_id"]
