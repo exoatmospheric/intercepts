@@ -31,6 +31,26 @@ function escapeHtml(str = "") {
     .replaceAll("'", "&#39;");
 }
 
+function unescapeHtml(str = "") {
+  return String(str).replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos);/gi, (match, ent) => {
+    const lower = ent.toLowerCase();
+    if (lower === "amp") return "&";
+    if (lower === "lt") return "<";
+    if (lower === "gt") return ">";
+    if (lower === "quot") return '"';
+    if (lower === "apos") return "'";
+    if (lower.startsWith("#x")) {
+      const cp = Number.parseInt(lower.slice(2), 16);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : match;
+    }
+    if (lower.startsWith("#")) {
+      const cp = Number.parseInt(lower.slice(1), 10);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : match;
+    }
+    return match;
+  });
+}
+
 function escapeXml(str = "") {
   return String(str)
     .replaceAll("&", "&amp;")
@@ -244,7 +264,7 @@ function renderMarkdown(rawMd) {
 
   renderer.heading = function ({ tokens, depth }) {
     const text = this.parser.parseInline(tokens);
-    const plain = text.replace(/<[^>]+>/g, "").trim();
+    const plain = unescapeHtml(text.replace(/<[^>]+>/g, "")).trim();
     const base = slugify(plain) || "section";
     const count = usedIds.get(base) || 0;
     usedIds.set(base, count + 1);
