@@ -14,11 +14,11 @@ In some later posts, you'll see something I've been working on regarding agentic
 
 One of the core tenants in building that platform is that agents which run without human interaction, and have the ability to create or execute files on a system, are by their nature a remote code execution vector.
 
-That's desirable, though. They don't interact with machines or systems in the same manner as humans, and therefore have to write code to perform actions that for us would be a simple right click, or copy-paste into a form.
+Agents don't interact with machines or systems in the same manner as humans, and therefore have to write code to perform actions that for us would be a simple right click, or copy-paste into a form.
 
-That presents a security issue. We aren't in real time monitoring and approving the code they write to perform those tasks. Normally, this is not an issue. 
+That presents a security issue. Normally, a human sits monitoring and instructing an agent. With our autonomous agents, we won't have a human sitting their monitoring their behavior in real-time.
 
-However, when dealing with the glut of supply chain compromises, new methods of indirect prompt injection, and potential for goal hijacking from sources an agent might reference. **We must treat them as untrusted**.
+Adding in with the glut of supply chain compromises, prompt injection, goal hijacking, tool poisoning, or any of the other [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/top-10-for-agentic-applications-2026/), **we must treat them as untrusted**.
 
 ## What makes them different?
 The main difference is their autonomous nature, and lack of interactivity. If our entire goal is to have these run in the background, we dont want to even be thinking about what inputs go into an agent, and what that might cause in unintended consequences.
@@ -61,18 +61,18 @@ Agent sandboxes in particular need to be built for reality. Models are incredibl
 Truthfully, there's a good chance that no matter what jail we build for them, if their goal requires breaking out of that jail, they will make significant progres no matter how robust our control mechanisms are.
 
 **So, what methods can we use to reduce harm and likelihood?**
-1. Isolation from control plane and workload plane. Agents should not be able to interact bidirectionally with the control plane which provides policy assignment, enforcement, and oversight.
-2. Real-time monitoring and observability of agent activity, to include tools calls, system calls, network connectivity, running processes, and ideally reasoning or chain of thought.
-3. Managed and locked harness configurations. Where an agentic harness is used, what tools are enabled, features available, enabled extensions, and versioning should be controlled, locked, and tamper evident.
-4. System prompts, persona, and important instructions must not be editable after the agent begins executing. 
-5. Network access should be restricted at both the host layer, and network layer. A host or ephemeral agent environment may have its own policies, but should also benefit from a secondary layer external to that subsystem.
-6. Web access must be strictly controlled, with a managed egress proxy configuration, SSL inspection, and exploit detection. Administrative APIs for managing that egress proxy must never be exposed or available to agent runs.
-7. The underlying host running agent workloads like MicroVMs or containers must be hardned and have restrictive network policies; denying outbound by default, strict content filtering, process isolation, with system call auditing, runtime monitoring, and all the standard security accoutrements.
-8. Images that are used for spinning up agent runs should be hardened and purpose built, containing only the essentials for a harness to execute and make inference API calls, or access any extensions or tools enabled for it. They should be version controlled and digitally signed. 
-9. We must have a method of terminating a long running, non-responsive, or agent which visibility has been lost on. Likewise, agents should adhere to strict budgets for token usage, cost, etc.
-10. We must implement a method of mediating connectivity to APIs, MCPs, or other tools an agent needs, including handling credentials. We should avoid exposing credentials to agents unless it's truly neseccary, providing short-lived credentials brokered by a platform with management APIs inaccessible to agent runs.
+1. We must isolate agent control planes from workload planes. Agents should not be able to interact with the control plane that provides policy assignment, enforcement, and oversight.
+2. We must employ real-time monitoring and observability. This should include tools calls, system calls, network connectivity, running processes, and ideally reasoning or chain of thought.
+3. We must deploy agents using managed, tamper-evident harness configurations. Where an agentic harness is used, we must control tools, features, extensions, and versions available; we must also ensure the configuration is tamper-evident.
+4. We must use strict versioning and read-only mechanisms to prevent a system prompt, persona, or important instruction set from being modified after the agent begins executing.
+5. We must employ robust network access controls and isolation. This should take advantage of controls at the network and host layer. An ephemeral agent environment may have its own policies, but should also benefit from a secondary layer external to that subsystem.
+6. We must control an agents access to information, including web access. Where an agent requires access, it must traverse a managed egress proxy with techniques like content filtering, SSL inspection, and exploit detection. Administrative APIs for managing that egress proxy must never be exposed or available to agent runs.
+7. We must harden and employ secure default configurations for hosts running agent workloads; denying outbound by default, strict content filtering, process isolation, system call auditing, runtime monitoring, along with the standard security accoutrements.
+8. We must strictly control, update, audit, and verify the integrity  of images used for agent runs. They must be hardened and purpose built, containing only the essentials for a harness to execute and make inference API calls, or access any extensions or tools enabled for it. 
+9. We must have a method of terminating a non-responsive agent run, or an agent with degraded observability. Likewise, we should use this for forcing agents to adhere to strict budgets for token usage, cost, etc.
+10. We must implement a method of mediating connectivity to APIs, MCPs, or other tools an agent needs. This must include handling credentials. We should avoid exposing credentials to agents unless it's truly neseccary, providing short-lived credentials brokered by a platform with management APIs inaccessible to agent runs.
 11. We must have a reliable emergency stop mechanism to stop one agent run, or all agent runs.
-12. We should have a fail closed mechanism, where if any one mechanism is tampered with or fails, we terminate the agent run.
+12. We must have a fail closed mechanism, where if any one mechanism is tampered with or fails, we terminate the agent run.
 
 I was going to label this the "10 Sandbox Commandments", but ended up with more than 10. You're probably getting the hint here, but these are just ***some*** of the mechanisms I've employed to sandbox our own internal agents and minimize harm.
 
