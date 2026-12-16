@@ -100,7 +100,7 @@ Some important notes from this:
 :::amber For Thought
 Some weird food for thought here. In my evals and red-teaming of our sandbox, when we told agents they were in a jail, they were more likely to attempt to breakout. When we ommitted that, they just assumed failures were transient or misconfigurations, and went on about their day.
 
-We could not Mythos 5.x or Opus 5.x due to Anthropic not approving our red team access. Instead, we used use open-weight models like Kimi K3, GLM 5.3, and older closed models like Opus 4.8. Evals and read-teaming also included use of ablated GLM 5.3. 
+We could not use Mythos 5.x or Opus 5.x due to Anthropic not approving our red team access. Instead, we used use open-weight models like Kimi K3, GLM 5.3, and older closed models like Opus 4.8. Evals and read-teaming also included use of ablated GLM 5.3. 
 
 Prior to red teaming and evals, vulnerability research agents using Mythos 5.1, Mythos 5.2, Opus 5.5, GLM 5.3 (alongside it's ablated counterpart), and Kimi K3 were used to identify vulnerabilities and bugs. I did experiment with GPT models, but was unhappy with the quality of results without Daybreak access. Mythos models were accessed under Anthropic's CVP Defense Access program.
 :::
