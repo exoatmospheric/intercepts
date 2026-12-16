@@ -21,9 +21,13 @@ That presents a security issue. Normally, a human sits monitoring and instructin
 Adding in the glut of supply chain compromises (too many this year to link...), prompt injection, goal hijacking, tool poisoning, or any of the other [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/top-10-for-agentic-applications-2026/), **we must treat them as untrusted**.
 
 ## What makes them different?
-The main difference is their autonomous nature, and lack of interactivity. If our entire goal is to have these run in the background, we dont want to even be thinking about what inputs go into an agent, and what that might cause in unintended consequences.
+The main difference is their autonomous nature, and lack of interactivity. If our entire goal is to have these run in the background, we dont want to be worrying about what inputs go into an agent, and what that might cause in unintended consequences.
 
-I honestly hate the word "agents" or "agentic". Nonetheless, this is the era we work in.
+:::red I hate tech terminology as much as you do
+I honestly hate the words "agents" or "agentic". Though, not as much as I hate the term "super intelligence", or "SI".
+
+This is just another dumb artifact of the era we live in. I digress.
+:::
 
 ### Scenario: Detection Triage Agent with Prompt Injection in Payloads
 Let's take a look at one very straightforward scenario. In this scenario, we have an autonomous workload that runs whenever CrowdStrike EDR observes a new detection. The agent does the following:
