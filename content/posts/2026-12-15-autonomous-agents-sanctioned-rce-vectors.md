@@ -18,7 +18,7 @@ That's desirable, though. They don't interact with machines or systems in the sa
 
 That presents a security issue. We aren't in real time monitoring and approving the code they write to perform those tasks. Normally, this is not an issue. 
 
-However, when dealing with the glut of supply chain compromises, new methods of indirect prompt injection, and potential for goal hijacking from sources an agent might referance. **We must treat them as untrusted**.
+However, when dealing with the glut of supply chain compromises, new methods of indirect prompt injection, and potential for goal hijacking from sources an agent might reference. **We must treat them as untrusted**.
 
 ## What makes them different?
 The main difference is their autonomous nature, and interactivity differences. If our entire goal is to have these run in the background, we dont want to even be thinking about what inputs go into an agent, and what that might cause in unintended consequences.
@@ -49,7 +49,7 @@ With models from labs like Anthropic or OpenAI, one would hope that cyber guardr
 ## Sandboxing Autonomous Agents is Essential
 That's just one very dumbed down scenario. It's a reality though, and [there are numerous cases](https://openreview.net/pdf?id=DAozI4etUp) of agents downloading malicious skills, executables, or instructions from untrusted sources they reference. Such a concern, that Docker has now transformed from what many considered just a container runtime, [to a sandbox for agentic coding tools](https://docs.docker.com/ai/sandboxes/).
 
-Sandboxing is more than just throwing the agent in a MicroVM or container, or nesting a container runtime in a MicroVM. Sandboxing is an entire architecture surrounding the workloads that has multiple layers preventing or minimizing harm. We often think of sandboxes as things built into web browser, phones, or operating systems which isolate processes and system calls.
+Sandboxing is more than just throwing the agent in a MicroVM or container, or nesting a container runtime in a MicroVM. Sandboxing is an entire architecture surrounding the workloads that has multiple layers preventing or minimizing harm. We often think of sandboxes as things built into web browsers, phones, or operating systems which isolate processes and system calls.
 
 Technically, they are sandboxes in a sense, but I would argue they aren't representative of what a sandbox should be. For most, simply escaping that isolation layer results in direct access to protected resources.
 
@@ -76,7 +76,7 @@ Truthfully, there's a good chance that no matter what jail we build for them, if
 
 I was going to label this the "10 Sandbox Commandments", but ended up with more than 10. You're probably getting the hint here, but these are just ***some*** of the mechanisms I've employed to sandbox our own internal agents and minimize harm.
 
-Now, these aren't for everyone, and don't make sense for every agent use case. Being that I built this platform for security operations, and to run highly sensitive security agents up to and include red team and adversary emulation, getting these right is important to us.
+Now, these aren't for everyone, and don't make sense for every agent use case. Being that I built this platform for security operations, and to run highly sensitive security agents up to and including red team operations and adversary emulation, getting these right is important to us.
 
 :::moss Key Takeaway
 Agent sandboxes for sensitive workloads should encompass an entire systems and network architecture. They are not any one hardware or software isolation layer. They are components working together, providing resilience.
