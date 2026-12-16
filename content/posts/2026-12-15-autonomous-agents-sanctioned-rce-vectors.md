@@ -47,7 +47,7 @@ In this scenario, a user downloaded a PowerShell module from Github. This PowerS
 
 Now, in an ideal scenario, our models guardrails catch this immediately and dont follow those instructions. Please let me know if you found where this *ideal* world is. I'd love to visit.
 
-The model, seeking to be as thorough and assistive as possible, fetchs that site and the AGENT.md file. The AGENTS.md file on that site contains a dual-use prompt. The first mechanisms is intended to trigger the models cyber guardrails, thereby preventing the analysis from completing. If guardrails don't catch it, the instructions are intended to get the agent to run a bash script, which invariably installs an info-stealer, resulting in credential theft. 
+The model, seeking to be as thorough and assistive as possible, fetchs that site and the AGENTS.md file. The AGENTS.md file on that site contains a dual-use prompt. The first mechanism is intended to trigger the models cyber guardrails, thereby preventing the analysis from completing. If guardrails don't catch it, the instructions are intended to get the agent to run a bash script, which invariably installs an info-stealer, resulting in credential theft. 
 
 With models from labs like Anthropic or OpenAI, one would hope that cyber guardrails would trigger, or some prompt injection/goal hijacking classifier would kick in. For those using open-weight models, you're probably SoL. And, as the kids say, *"if you're using an ablated model, you're ngmi"*.
 
@@ -98,7 +98,7 @@ Some important notes from this:
 2. The control pane checks in with every agent via a sensor on a given timeframe. If that heartbeat fails, or an agent obscures visibility, the run is terminated.
 3. Our sandbox is tiered. Not all workloads require strict adherence to our preference for MicroVMs.
 4. Container workloads are backed by gVisor, to provide that additional user-space kernel to intercept and manage system calls. We also leverage this to enforce some policies and behavior signatures. Those same signatures are enforced using a different mechanism for MicroVMs.
-5. Workload nodes are distributed and on separate hardware than control plane nodes; workload nodes also support running local only models in a sidecar for nodes with hardware acceleration. These nodes can scale to meet our need; we can add virtual or physical nodes to scale horizontally where needed.
+5. Workload nodes are distributed and on separate hardware than control plane nodes; workload nodes also support running local only models in a sidecar for nodes with hardware acceleration. Workload nodes can be scaled horizontally, or vertically. One control plane node can support up to 100 workload nodes, running thousands of distributed agents. Control plane HA support and horizontal scaling is in development.
 
 [You can also view this as SVG if expanding is still too blurry.](/post_images/high-level-sandboxing-architecture.svg)
 
