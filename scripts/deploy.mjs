@@ -10,8 +10,9 @@ const configFile = fs.existsSync(localConfig) ? "wrangler.local.jsonc" : "wrangl
 if (!process.env.SITE_URL) {
   try {
     const raw = fs.readFileSync(path.join(ROOT, configFile), "utf8");
-    const match = raw.match(/"pattern"\s*:\s*"([^"/*]+)"/);
-    if (match) process.env.SITE_URL = `https://${match[1]}`;
+    const patterns = [...raw.matchAll(/"pattern"\s*:\s*"([^"/*]+)"/g)].map((m) => m[1]);
+    const primary = patterns.find((p) => !p.startsWith("www.")) ?? patterns[0];
+    if (primary) process.env.SITE_URL = `https://${primary}`;
   } catch {}
 }
 

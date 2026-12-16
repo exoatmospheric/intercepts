@@ -701,18 +701,18 @@ function renderHomePage(config, posts, topics) {
 }
 
 function renderPostPage(config, post, prevPost, nextPost) {
+  let h2Count = 0;
   const tocHtml =
     post.headings.length > 0
       ? `<div class="rail-card">
           <h3 class="rail-head">On this page</h3>
           <nav class="toc-list" aria-label="Table of contents">
             ${post.headings
-              .map(
-                (h, i) =>
-                  `<a href="#${h.id}" class="toc-link depth-${h.depth}${i === 0 ? " is-active" : ""}">${
-                    h.depth === 2 ? `${String(i + 1).padStart(2, "0")} · ` : ""
-                  }${escapeHtml(h.text)}</a>`
-              )
+              .map((h, i) => {
+                const prefix =
+                  h.depth === 2 ? `${String(++h2Count).padStart(2, "0")} · ` : "";
+                return `<a href="#${h.id}" class="toc-link depth-${h.depth}${i === 0 ? " is-active" : ""}">${prefix}${escapeHtml(h.text)}</a>`;
+              })
               .join("\n            ")}
           </nav>
         </div>`
