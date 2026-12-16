@@ -26,7 +26,9 @@ The main difference is their autonomous nature, and lack of interactivity. If ou
 :::red I hate tech terminology as much as you do
 I honestly hate the words "agents" or "agentic". Though, not as much as I hate the term "super intelligence", or "SI".
 
-This is just another dumb artifact of the era we live in. I digress.
+Or, how about how research labs have hijacked AGI to mean something entirely different than the commonly accepted definition prior to the advent of GPT models. Now we have to use ASI to refer to the thing we all previously referred to as AGI? 
+
+Wait, what's this RSI thing? Another acryonym I have to remember?! I'm tired, boss. That goat farm has never looked so enticing.
 :::
 
 ### Scenario: Detection Triage Agent with Prompt Injection in Payloads
