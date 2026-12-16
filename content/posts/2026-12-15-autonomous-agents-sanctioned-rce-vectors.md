@@ -21,7 +21,7 @@ That presents a security issue. We aren't in real time monitoring and approving 
 However, when dealing with the glut of supply chain compromises, new methods of indirect prompt injection, and potential for goal hijacking from sources an agent might reference. **We must treat them as untrusted**.
 
 ## What makes them different?
-The main difference is their autonomous nature, and interactivity differences. If our entire goal is to have these run in the background, we dont want to even be thinking about what inputs go into an agent, and what that might cause in unintended consequences.
+The main difference is their autonomous nature, and lack of interactivity. If our entire goal is to have these run in the background, we dont want to even be thinking about what inputs go into an agent, and what that might cause in unintended consequences.
 
 I honestly hate the word "agents" or "agentic". Nonetheless, this is the era we work in.
 
