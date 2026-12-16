@@ -18,7 +18,7 @@ Agents don't interact with machines or systems in the same manner as humans, and
 
 That presents a security issue. Normally, a human sits monitoring and instructing an agent. With our autonomous agents, we won't have a human sitting their monitoring their behavior in real-time.
 
-Adding in with the glut of supply chain compromises, prompt injection, goal hijacking, tool poisoning, or any of the other [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/top-10-for-agentic-applications-2026/), **we must treat them as untrusted**.
+Adding in the glut of supply chain compromises (too many this year to link...), prompt injection, goal hijacking, tool poisoning, or any of the other [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/top-10-for-agentic-applications-2026/), **we must treat them as untrusted**.
 
 ## What makes them different?
 The main difference is their autonomous nature, and lack of interactivity. If our entire goal is to have these run in the background, we dont want to even be thinking about what inputs go into an agent, and what that might cause in unintended consequences.
