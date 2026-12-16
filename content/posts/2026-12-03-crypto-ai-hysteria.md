@@ -105,7 +105,7 @@ Now, you've intercepted and stored the data. In parallel, you've got to figure o
 - Develop a working, error correcting, large scale quantum computer. 
 - Discover or solve a novel math problem that undermines the assumptions used for current encryption algorithms, such that it becomes theoretically possible to bruteforce or find keys billions of times faster which you then you have to actually figure out how to make practical.
 - Scare everyone into transitioning to new and trendy cryptographic algorithms or primitives, which you've quietly backdoored, and hope no one notices it (see DUAL_EC_DRBG...)
-    Wait until someone else does one of the above, and take advantage of it.
+- Wait until someone else does one of the above, and take advantage of it.
 
 Quantum has long been the route of most concern. We've made steady developments in research and practical applications, but to date no computer comes anywhere close to the size or power needed to factor an RSA-1024 key, much less 2048 or elliptic curve. To do so requires an estimated 22,593 cat (yes, like Schrödinger's cat) qubits for RSA-2048, which would still take 3 days per key. Those are theoretical estimates using one proposed angle. Most quantum research organizations estimate it would take millions of physical qubits to achieve in any reasonable amount of time.
 
