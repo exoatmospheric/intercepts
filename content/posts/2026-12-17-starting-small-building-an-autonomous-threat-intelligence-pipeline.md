@@ -8,7 +8,7 @@ tags: [autonomy, agents, threat intelligence, CTI]
 series: "Autonomous Threat Intel"
 seriesOrder: 1
 featured: false
-draft: true
+draft: false
 ---
 ## Where the Idea Started
 Some may remember that back in 2025, the U.S. got a new (again) president. I know it's hard to remember with modern information velocity, but this had downstream effects here in local government.
