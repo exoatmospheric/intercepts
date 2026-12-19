@@ -286,6 +286,9 @@ Here is what that might look like today.
 
 ![Modern CTI product internal platform screenshot](/post_images/cti-modern-screenshot.png)
 
+:::amber TLP Note
+Our platform defaults all indicators to TLP:GREEN or TLP:AMBER where no TLP level was indicated. In this scenario, those indicators I chose not to redact were sourced from public resources on the internet, and should be labeled TLP:CLEAR.
+:::
 ## What We Learned
 We learned a lot that has guided work on other projects you'll hear about at some point, as well as our internal governance and AI oversight.
 

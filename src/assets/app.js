@@ -342,15 +342,18 @@
         <div class="img-lightbox-bar">
           <span class="img-lightbox-caption" data-lb-caption></span>
           <div class="img-lightbox-actions">
-            <button type="button" class="img-lightbox-btn" data-lb-prev hidden aria-label="Previous image">←</button>
-            <button type="button" class="img-lightbox-btn" data-lb-next hidden aria-label="Next image">→</button>
-            <button type="button" class="img-lightbox-btn" data-lb-zoom>1:1</button>
+            <button type="button" class="img-lightbox-btn" data-lb-prev hidden aria-label="Previous image" title="Previous image (←)">←</button>
+            <button type="button" class="img-lightbox-btn" data-lb-next hidden aria-label="Next image" title="Next image (→)">→</button>
+            <button type="button" class="img-lightbox-btn" data-lb-zoom-out aria-label="Zoom out" title="Zoom out (-)">−</button>
+            <button type="button" class="img-lightbox-btn img-lightbox-readout" data-lb-readout aria-label="Toggle zoom" title="Reset to fit (0)">100%</button>
+            <button type="button" class="img-lightbox-btn" data-lb-zoom-in aria-label="Zoom in" title="Zoom in (+)">+</button>
+            <button type="button" class="img-lightbox-btn" data-lb-zoom title="Toggle native 1:1 or fit (1)">1:1</button>
             <a class="img-lightbox-btn" data-lb-raw target="_blank" rel="noopener">Raw ↗</a>
             <button type="button" class="img-lightbox-btn" data-lb-close>Close</button>
           </div>
         </div>
         <div class="img-lightbox-stage" data-lb-stage>
-          <img data-lb-img alt="" />
+          <img data-lb-img alt="" draggable="false" />
         </div>
       </div>
     `;
@@ -361,12 +364,42 @@
     const lbStage = overlay.querySelector("[data-lb-stage]");
     const lbRaw = overlay.querySelector("[data-lb-raw]");
     const lbZoom = overlay.querySelector("[data-lb-zoom]");
+    const lbZoomIn = overlay.querySelector("[data-lb-zoom-in]");
+    const lbZoomOut = overlay.querySelector("[data-lb-zoom-out]");
+    const lbReadout = overlay.querySelector("[data-lb-readout]");
     const lbClose = overlay.querySelector("[data-lb-close]");
     const lbPrev = overlay.querySelector("[data-lb-prev]");
     const lbNext = overlay.querySelector("[data-lb-next]");
 
     let currentIdx = 0;
     let triggerEl = null;
+    let loadSeq = 0;
+
+    let natW = 0;
+    let natH = 0;
+    let isVector = false;
+    let stageW = 0;
+    let stageH = 0;
+
+    let fitScale = 1;
+    let maxScale = 4;
+    let scale = 1;
+    let committedScale = 1;
+    let panX = 0;
+    let panY = 0;
+    let isFitMode = true;
+
+    const activePointers = new Map();
+    let drag = null;
+    let pinch = null;
+    let gestureWasPinch = false;
+    let scrimDown = false;
+    let commitTimer = null;
+    let animTimer = null;
+
+    function clamp(val, min, max) {
+      return Math.min(max, Math.max(min, val));
+    }
 
     function getCaption(img) {
       const fig = img.closest("figure");
@@ -374,39 +407,450 @@
       return (cap && cap.textContent.trim()) || img.alt || "";
     }
 
-    function setZoom(zoomed) {
+    function measureStage() {
+      stageW = lbStage.clientWidth;
+      stageH = lbStage.clientHeight;
+      return stageW > 1 && stageH > 1;
+    }
+
+    function computeFitScale() {
+      if (natW <= 0 || natH <= 0 || stageW <= 1 || stageH <= 1) return 1;
+      const pad = Math.min(stageW, stageH) >= 480 ? 20 : 10;
+      const availW = Math.max(1, stageW - pad * 2);
+      const availH = Math.max(1, stageH - pad * 2);
+      const contain = Math.min(availW / natW, availH / natH);
+      return isVector ? contain : Math.min(1, contain);
+    }
+
+    function computeMaxScale(fit) {
+      return Math.max(2, fit * 6, fit);
+    }
+
+    function getSmartZoomScale() {
+      const target = fitScale * 2.5;
+      if (1 >= fitScale * 1.5 && 1 <= fitScale * 3.2) {
+        return Math.min(maxScale, 1);
+      }
+      return Math.min(maxScale, target);
+    }
+
+    function getPanBounds(targetScale = scale) {
+      const renderedW = natW * targetScale;
+      const renderedH = natH * targetScale;
+      const margin = Math.min(stageW, stageH) >= 480 ? 16 : 8;
+      const maxX = renderedW > stageW ? (renderedW - stageW) / 2 + margin : 0;
+      const maxY = renderedH > stageH ? (renderedH - stageH) / 2 + margin : 0;
+      return { maxX, maxY };
+    }
+
+    function clampPan() {
+      const { maxX, maxY } = getPanBounds();
+      panX = clamp(panX, -maxX, maxX);
+      panY = clamp(panY, -maxY, maxY);
+    }
+
+    function canPan() {
+      const { maxX, maxY } = getPanBounds();
+      return maxX > 0.5 || maxY > 0.5;
+    }
+
+    function cancelPendingCommit() {
+      clearTimeout(commitTimer);
+      clearTimeout(animTimer);
+      commitTimer = null;
+      animTimer = null;
+    }
+
+    function commitCrispSize() {
+      cancelPendingCommit();
+      if (natW <= 0 || natH <= 0) return;
+      const maxCommitScale = Math.max(1, 4096 / Math.max(natW, natH));
+      committedScale = Math.max(0.01, Math.min(scale, maxCommitScale));
+      const boxW = natW * committedScale;
+      const boxH = natH * committedScale;
+      const rel = scale / committedScale;
+      lbStage.classList.remove("is-animating");
+      lbImg.style.width = `${boxW}px`;
+      lbImg.style.height = `${boxH}px`;
+      lbImg.style.transform = `translate3d(calc(-50% + ${panX}px), calc(-50% + ${panY}px), 0) scale(${rel})`;
+    }
+
+    function scheduleCommit(delay = 140) {
+      clearTimeout(commitTimer);
+      commitTimer = setTimeout(commitCrispSize, delay);
+    }
+
+    function applyTransform({ animate = false, commit = false } = {}) {
+      if (natW <= 0 || natH <= 0) return;
+      if (animate && !reducedMotion.matches) {
+        cancelPendingCommit();
+        lbStage.classList.add("is-animating");
+        const rel = scale / committedScale;
+        lbImg.style.transform = `translate3d(calc(-50% + ${panX}px), calc(-50% + ${panY}px), 0) scale(${rel})`;
+        animTimer = setTimeout(commitCrispSize, 210);
+        return;
+      }
+
+      lbStage.classList.remove("is-animating");
+      if (commit) {
+        commitCrispSize();
+        return;
+      }
+      const rel = scale / committedScale;
+      lbImg.style.transform = `translate3d(calc(-50% + ${panX}px), calc(-50% + ${panY}px), 0) scale(${rel})`;
+    }
+
+    function syncControls() {
+      const zoomed = !isFitMode && scale > fitScale * 1.01;
+      const pannable = zoomed && canPan();
       lbStage.classList.toggle("is-zoomed", zoomed);
-      lbZoom.textContent = zoomed ? "Fit" : "1:1";
+      lbStage.classList.toggle("is-pannable", pannable);
+
+      const pct = Math.max(1, Math.round(scale * 100));
+      lbReadout.textContent = `${pct}%`;
+      lbReadout.title = zoomed ? "Reset to fit (0)" : "Zoom in";
+
+      lbZoomOut.disabled = !zoomed;
+      lbZoomIn.disabled = scale >= maxScale * 0.995;
+
+      if (zoomed) {
+        lbZoom.textContent = "Fit";
+        lbZoom.title = "Fit to view (0)";
+      } else if (fitScale < 0.98) {
+        lbZoom.textContent = "1:1";
+        lbZoom.title = "Actual size 1:1 (1)";
+      } else {
+        lbZoom.textContent = "2×";
+        lbZoom.title = "Zoom to 200% (1)";
+      }
+    }
+
+    function resetToFit(animate = false) {
+      if (!measureStage() || natW <= 0 || natH <= 0) return;
+      fitScale = computeFitScale();
+      maxScale = computeMaxScale(fitScale);
+      isFitMode = true;
+      scale = fitScale;
+      panX = 0;
+      panY = 0;
+      applyTransform({ animate, commit: !animate });
+      syncControls();
+    }
+
+    function zoomTo(nextScale, { clientX, clientY, animate = false, commit = false } = {}) {
+      if (!measureStage() || natW <= 0 || natH <= 0) return;
+      const clamped = clamp(nextScale, fitScale, maxScale);
+      if (clamped <= fitScale * 1.01) {
+        resetToFit(animate);
+        return;
+      }
+
+      const prevScale = scale || fitScale;
+      const ratio = clamped / prevScale;
+      isFitMode = false;
+      scale = clamped;
+
+      if (clientX != null && clientY != null) {
+        const rect = lbStage.getBoundingClientRect();
+        const cx = clientX - (rect.left + rect.width / 2);
+        const cy = clientY - (rect.top + rect.height / 2);
+        panX = cx - (cx - panX) * ratio;
+        panY = cy - (cy - panY) * ratio;
+      } else {
+        panX *= ratio;
+        panY *= ratio;
+      }
+
+      clampPan();
+      applyTransform({ animate, commit });
+      if (!animate && !commit) scheduleCommit(140);
+      syncControls();
+    }
+
+    function toggleNativeOrFit() {
+      if (!isFitMode && scale > fitScale * 1.01) {
+        resetToFit(true);
+      } else if (fitScale < 0.98) {
+        zoomTo(1, { animate: true });
+      } else {
+        zoomTo(Math.min(maxScale, 2), { animate: true });
+      }
+    }
+
+    function initImageLayout(w, h) {
+      if (w <= 0 || h <= 0) return;
+      natW = w;
+      natH = h;
+      lbImg.style.visibility = "visible";
+      if (!measureStage()) return;
+      fitScale = computeFitScale();
+      maxScale = computeMaxScale(fitScale);
+      isFitMode = true;
+      scale = fitScale;
+      panX = 0;
+      panY = 0;
+      commitCrispSize();
+      syncControls();
+    }
+
+    function handleStageResize() {
+      if (overlay.hidden || natW <= 0 || natH <= 0) return;
+      const nextW = lbStage.clientWidth;
+      const nextH = lbStage.clientHeight;
+      if (nextW < 2 || nextH < 2) return;
+      if (nextW === stageW && nextH === stageH) return;
+
+      stageW = nextW;
+      stageH = nextH;
+      fitScale = computeFitScale();
+      maxScale = computeMaxScale(fitScale);
+
+      if (isFitMode || scale <= fitScale * 1.01) {
+        isFitMode = true;
+        scale = fitScale;
+        panX = 0;
+        panY = 0;
+      } else {
+        scale = clamp(scale, fitScale, maxScale);
+        clampPan();
+      }
+
+      commitCrispSize();
+      syncControls();
+    }
+
+    function clearPointers() {
+      activePointers.clear();
+      drag = null;
+      pinch = null;
+      gestureWasPinch = false;
+      lbStage.classList.remove("is-panning");
     }
 
     function show(idx) {
+      clearPointers();
+      cancelPendingCommit();
       currentIdx = (idx + imgs.length) % imgs.length;
+      const seq = ++loadSeq;
       const target = imgs[currentIdx];
       const src = target.currentSrc || target.getAttribute("src") || "";
       const caption = getCaption(target);
-      lbImg.src = src;
+
+      isVector = /\.svg(?:[?#]|$)/i.test(src);
+      natW = 0;
+      natH = 0;
+      lbImg.style.visibility = "hidden";
       lbImg.alt = target.alt || "";
       lbRaw.href = src;
-      const counter = imgs.length > 1 ? `${String(currentIdx + 1).padStart(2, "0")}/${String(imgs.length).padStart(2, "0")}` : "";
+      const counter =
+        imgs.length > 1
+          ? `${String(currentIdx + 1).padStart(2, "0")}/${String(imgs.length).padStart(2, "0")}`
+          : "";
       lbCap.textContent = [counter, caption].filter(Boolean).join(" · ") || "Image";
       lbPrev.hidden = imgs.length <= 1;
       lbNext.hidden = imgs.length <= 1;
-      setZoom(false);
+
+      lbImg.onload = () => {
+        if (seq !== loadSeq) return;
+        const w = lbImg.naturalWidth || Number(target.getAttribute("width")) || 1200;
+        const h = lbImg.naturalHeight || Number(target.getAttribute("height")) || 800;
+        initImageLayout(w, h);
+      };
+
+      lbImg.src = src;
+
+      const knownW = (lbImg.complete && lbImg.naturalWidth) || target.naturalWidth || Number(target.getAttribute("width")) || 0;
+      const knownH = (lbImg.complete && lbImg.naturalHeight) || target.naturalHeight || Number(target.getAttribute("height")) || 0;
+      if (knownW > 0 && knownH > 0) {
+        initImageLayout(knownW, knownH);
+      }
     }
 
     function open(idx, el) {
       triggerEl = el;
-      show(idx);
       overlay.hidden = false;
       document.body.style.overflow = "hidden";
+      show(idx);
       lbClose.focus();
+      requestAnimationFrame(handleStageResize);
     }
 
     function close() {
+      clearPointers();
+      cancelPendingCommit();
       overlay.hidden = true;
       document.body.style.overflow = "";
       if (triggerEl) triggerEl.focus();
     }
+
+    lbImg.addEventListener("dragstart", (e) => e.preventDefault());
+    lbImg.addEventListener("transitionend", (e) => {
+      if (e.propertyName === "transform" && lbStage.classList.contains("is-animating")) {
+        commitCrispSize();
+      }
+    });
+
+    lbStage.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (natW <= 0 || natH <= 0) return;
+
+      e.preventDefault();
+      try {
+        lbStage.setPointerCapture(e.pointerId);
+      } catch {}
+
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 1) {
+        drag = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          startPanX: panX,
+          startPanY: panY,
+          moved: false,
+          onImage: e.target === lbImg,
+        };
+        pinch = null;
+        gestureWasPinch = false;
+      } else if (activePointers.size === 2) {
+        const pts = [...activePointers.values()];
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        pinch = {
+          startDist: Math.max(1, dist),
+          startMidX: (pts[0].x + pts[1].x) / 2,
+          startMidY: (pts[0].y + pts[1].y) / 2,
+          startScale: scale,
+          startPanX: panX,
+          startPanY: panY,
+        };
+        drag = null;
+        gestureWasPinch = true;
+        cancelPendingCommit();
+        lbStage.classList.add("is-panning");
+      }
+    });
+
+    lbStage.addEventListener("pointermove", (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2 && pinch) {
+        const pts = [...activePointers.values()];
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        const nextScale = clamp(pinch.startScale * (dist / pinch.startDist), fitScale, maxScale);
+        const rect = lbStage.getBoundingClientRect();
+        const cx0 = pinch.startMidX - (rect.left + rect.width / 2);
+        const cy0 = pinch.startMidY - (rect.top + rect.height / 2);
+        const cx1 = midX - (rect.left + rect.width / 2);
+        const cy1 = midY - (rect.top + rect.height / 2);
+        const ratio = nextScale / pinch.startScale;
+
+        scale = nextScale;
+        if (scale <= fitScale * 1.01) {
+          isFitMode = true;
+          scale = fitScale;
+          panX = 0;
+          panY = 0;
+        } else {
+          isFitMode = false;
+          panX = cx1 - (cx0 - pinch.startPanX) * ratio;
+          panY = cy1 - (cy0 - pinch.startPanY) * ratio;
+          clampPan();
+        }
+        applyTransform({ animate: false, commit: false });
+        syncControls();
+        return;
+      }
+
+      if (activePointers.size === 1 && drag && e.pointerId === drag.pointerId) {
+        const dx = e.clientX - drag.startX;
+        const dy = e.clientY - drag.startY;
+        if (!drag.moved && Math.hypot(dx, dy) > 5) {
+          if (canPan()) {
+            drag.moved = true;
+            cancelPendingCommit();
+            lbStage.classList.add("is-panning");
+          } else {
+            return;
+          }
+        }
+        if (drag.moved) {
+          panX = drag.startPanX + dx;
+          panY = drag.startPanY + dy;
+          clampPan();
+          applyTransform({ animate: false, commit: false });
+        }
+      }
+    });
+
+    function onPointerEnd(e) {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      try {
+        if (lbStage.hasPointerCapture(e.pointerId)) {
+          lbStage.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
+
+      if (activePointers.size < 2 && pinch) {
+        pinch = null;
+        scheduleCommit(120);
+        if (activePointers.size === 1) {
+          const [remainId, pt] = [...activePointers.entries()][0];
+          drag = {
+            pointerId: remainId,
+            startX: pt.x,
+            startY: pt.y,
+            startPanX: panX,
+            startPanY: panY,
+            moved: true,
+            onImage: true,
+          };
+          return;
+        }
+      }
+
+      if (activePointers.size === 0) {
+        lbStage.classList.remove("is-panning");
+        if (e.type === "pointerup" && drag && !drag.moved && !gestureWasPinch) {
+          if (isFitMode) {
+            if (drag.onImage) {
+              zoomTo(getSmartZoomScale(), { clientX: e.clientX, clientY: e.clientY, animate: true });
+            }
+          } else {
+            resetToFit(true);
+          }
+        }
+        drag = null;
+        gestureWasPinch = false;
+      }
+    }
+
+    lbStage.addEventListener("pointerup", onPointerEnd);
+    lbStage.addEventListener("pointercancel", onPointerEnd);
+
+    lbStage.addEventListener(
+      "wheel",
+      (e) => {
+        if (overlay.hidden || natW <= 0 || natH <= 0) return;
+        e.preventDefault();
+        const rawDelta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+        const factor = e.ctrlKey
+          ? Math.exp(-rawDelta * 0.01)
+          : Math.exp(-Math.sign(rawDelta) * Math.min(Math.abs(rawDelta), 120) * 0.0028);
+        zoomTo(scale * factor, { clientX: e.clientX, clientY: e.clientY, animate: false });
+      },
+      { passive: false }
+    );
+
+    if (typeof ResizeObserver === "function") {
+      const stageObserver = new ResizeObserver(handleStageResize);
+      stageObserver.observe(lbStage);
+    }
+    window.addEventListener("resize", handleStageResize, { passive: true });
 
     imgs.forEach((img, idx) => {
       img.tabIndex = 0;
@@ -424,17 +868,64 @@
     lbClose.addEventListener("click", close);
     lbPrev.addEventListener("click", () => show(currentIdx - 1));
     lbNext.addEventListener("click", () => show(currentIdx + 1));
-    lbZoom.addEventListener("click", () => setZoom(!lbStage.classList.contains("is-zoomed")));
-    lbImg.addEventListener("click", () => setZoom(!lbStage.classList.contains("is-zoomed")));
+    lbZoom.addEventListener("click", toggleNativeOrFit);
+    lbZoomIn.addEventListener("click", () => zoomTo(scale * 1.4, { animate: true }));
+    lbZoomOut.addEventListener("click", () => zoomTo(scale / 1.4, { animate: true }));
+    lbReadout.addEventListener("click", () => {
+      if (!isFitMode && scale > fitScale * 1.01) resetToFit(true);
+      else zoomTo(getSmartZoomScale(), { animate: true });
+    });
+
+    overlay.addEventListener("pointerdown", (e) => {
+      scrimDown = e.target === overlay;
+    });
     overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) close();
+      if (scrimDown && e.target === overlay) close();
+      scrimDown = false;
     });
 
     window.addEventListener("keydown", (e) => {
       if (overlay.hidden) return;
-      if (e.key === "Escape") close();
-      else if (e.key === "ArrowLeft" && imgs.length > 1) show(currentIdx - 1);
-      else if (e.key === "ArrowRight" && imgs.length > 1) show(currentIdx + 1);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      } else if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        zoomTo(scale * 1.4, { animate: true });
+      } else if (e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        zoomTo(scale / 1.4, { animate: true });
+      } else if (e.key === "0") {
+        e.preventDefault();
+        resetToFit(true);
+      } else if (e.key === "1") {
+        e.preventDefault();
+        toggleNativeOrFit();
+      } else if (e.key === "[" && imgs.length > 1) {
+        e.preventDefault();
+        show(currentIdx - 1);
+      } else if (e.key === "]" && imgs.length > 1) {
+        e.preventDefault();
+        show(currentIdx + 1);
+      } else if (
+        (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") &&
+        canPan()
+      ) {
+        e.preventDefault();
+        const step = Math.max(80, Math.round(Math.min(stageW, stageH) * 0.22));
+        if (e.key === "ArrowLeft") panX += step;
+        else if (e.key === "ArrowRight") panX -= step;
+        else if (e.key === "ArrowUp") panY += step;
+        else if (e.key === "ArrowDown") panY -= step;
+        clampPan();
+        applyTransform({ animate: true });
+      } else if (e.key === "ArrowLeft" && imgs.length > 1) {
+        e.preventDefault();
+        show(currentIdx - 1);
+      } else if (e.key === "ArrowRight" && imgs.length > 1) {
+        e.preventDefault();
+        show(currentIdx + 1);
+      }
     });
   }
 

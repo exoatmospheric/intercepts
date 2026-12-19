@@ -1265,7 +1265,7 @@ a.card:hover .card-arrow {
   backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
-  padding: clamp(14px, 3vw, 36px);
+  padding: clamp(8px, 2.2vw, 28px);
 }
 
 .img-lightbox[hidden] {
@@ -1275,8 +1275,12 @@ a.card:hover .card-arrow {
 .img-lightbox-frame {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  max-width: min(95vw, 1680px);
-  max-height: 92vh;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(96vw, 1680px);
+  height: 92vh;
+  height: min(92vh, 92dvh);
+  max-width: 100%;
+  max-height: 100%;
   background: var(--surface-card);
   border: 1px solid var(--hairline-strong);
   box-shadow: var(--shadow-raised);
@@ -1287,15 +1291,17 @@ a.card:hover .card-arrow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 16px;
   padding: 10px 16px;
   border-bottom: 1px dashed var(--rule-dash);
   font: 500 11.5px/1.3 var(--font-mono);
   color: var(--ink-quiet);
+  min-width: 0;
 }
 
 .img-lightbox-caption {
   min-width: 0;
+  flex: 1 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1305,6 +1311,7 @@ a.card:hover .card-arrow {
 .img-lightbox-actions {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   flex: none;
 }
@@ -1320,40 +1327,102 @@ a.card:hover .card-arrow {
   font: 500 11px/1 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
 }
 
-.img-lightbox-btn:hover {
+.img-lightbox-btn:hover:not(:disabled) {
   background: var(--accent-lime);
   color: var(--accent-lime-ink);
 }
 
+.img-lightbox-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.img-lightbox-btn[hidden] {
+  display: none;
+}
+
+.img-lightbox-readout {
+  min-width: 52px;
+  color: var(--ink-secondary);
+}
+
 .img-lightbox-stage {
-  overflow: auto;
-  display: grid;
-  place-items: center;
-  padding: 16px;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
   background: var(--surface-well);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  contain: layout style paint;
 }
 
 .img-lightbox-stage img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   display: block;
-  max-width: 100%;
-  max-height: calc(92vh - 96px);
-  width: auto;
-  height: auto;
-  object-fit: contain;
+  max-width: none;
+  max-height: none;
+  transform-origin: center center;
   cursor: zoom-in;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
 }
 
-.img-lightbox-stage.is-zoomed {
-  place-items: start;
+.img-lightbox-stage.is-animating img {
+  transition: transform 180ms var(--ease);
+  will-change: transform;
 }
 
 .img-lightbox-stage.is-zoomed img {
-  max-width: none;
-  max-height: none;
   cursor: zoom-out;
+}
+
+.img-lightbox-stage.is-pannable,
+.img-lightbox-stage.is-pannable img {
+  cursor: grab;
+}
+
+.img-lightbox-stage.is-panning,
+.img-lightbox-stage.is-panning img {
+  cursor: grabbing;
+}
+
+.img-lightbox-stage.is-panning img {
+  transition: none;
+  will-change: transform;
+}
+
+@media (max-width: 640px) {
+  .img-lightbox-bar {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 8px 10px;
+  }
+  .img-lightbox-caption {
+    flex: 1 1 100%;
+  }
+  .img-lightbox-actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .img-lightbox-btn {
+    height: 28px;
+    padding: 0 7px;
+    font-size: 10.5px;
+  }
+  .img-lightbox-readout {
+    min-width: 44px;
+  }
 }
 
 .prose-sheet code:not(pre code) {
