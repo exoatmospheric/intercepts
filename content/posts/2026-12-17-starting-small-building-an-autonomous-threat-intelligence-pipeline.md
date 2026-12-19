@@ -237,7 +237,7 @@ There are some added instructions we've included for handling edge cases, disagr
 ### Product Author
 The product author skill is perhaps the most expensive component of this because it does multiple things, handling formatting, query generation, etc. In our current iteration, we've significantly reduced its token consumption and have almost halved the cost for an average run of the intel pipeline.
 
-The objective with the product author was a neatly formatted, tailored, and actionable product with confidence ratings, information gaps, collation to organizational exposure, indicators, SIEM queries, and more. It was intended as a something every analyst read in the morning, and runs checks to make sure we're not impacted.
+The objective with the product author was a neatly formatted, tailored, and actionable product with confidence ratings, information gaps, collation to organizational exposure, indicators, SIEM queries, and more. It was intended as a something every analyst reads in the morning, and runs checks to make sure we're not impacted.
 
 In addition to that, we built in mechanisms for humans to steer what it produces, which has allowed us to rapidly produce high-fidelity and actionable advisories on emerging threats throughout the year. Helping us steer our team's priorities during the ramp-up of the Iran war, and rapidly assess and adress geo-political tensions and their impact on our organization's security posture.
 
@@ -258,7 +258,7 @@ Alongside the actual report writing and authoring, we played around with some bo
 
 That was all experimental, in part to help us understand the constraints of the models, but also to understand how others might try to use these tools in the organization. Today, we've also replaced that with our internal platform, which sends the emails using scripts and SMTP when an intel report is published to the platform. 
 
-To showcase what an end-state product might look like, here is an extract of one of the original ones, published back in March of 2026.
+To showcase what an end-state product might look like, here is an extract of one of the original ones, published back in April of 2026.
 
 ![Key findings extract](/post_images/key-findings.png)
 ![Threat actor attribution mapping](/post_images/ta-attribution.png)
@@ -277,7 +277,7 @@ In total, there were 8 primary sections to each report, with 3 appendices.
 10. Appendix B - Source list.
 10. Appendix C - SIEM Query (copy-paste ready). Used only when a product contained actionable behavioral indicators or indicators of compromise.
 
-## Where these Ran
+## Where These Ran
 At the start, they all ran within Claude desktop, running in a scheduled task on a dedicated virtual  machine with its own identity. That was where we started. It was not ideal, and was more of an artifact of the constraints at the time, being that we had not had Anthropic Console access to generate API keys and set up dedicated infrastructure for the automated runs.
 
 Today, it sits in a dedicated, isolated and sandboxed environment. The agents run with full visibility and controls, and publish products to our internal platform in a cohesive and cost efficient format. I will cover that in depth later.
