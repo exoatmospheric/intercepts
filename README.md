@@ -74,14 +74,35 @@ Edit [site.config.json](site.config.json):
 
 ## Build & Deploy to Cloudflare
 
-No Cloudflare Account ID, Zone ID, or custom domain routes are committed in [wrangler.jsonc](wrangler.jsonc). Configure them at deploy time via environment variables, the Cloudflare Dashboard (**Workers & Pages → Settings → Domains & Routes**), or a gitignored `wrangler.local.jsonc`:
+No Cloudflare Account ID, Zone ID, or custom domain routes are committed in [wrangler.jsonc](wrangler.jsonc). Custom domains stay managed on Cloudflare (or via a gitignored `wrangler.local.jsonc`), and `workers_dev` is explicitly set to `false` so CI deploys do not re-enable a `*.workers.dev` route.
+
+### Automated Deploys (GitHub Actions)
+
+[.github/workflows/deploy.yml](.github/workflows/deploy.yml) runs on pushes and pull requests to `main`, plus manual `workflow_dispatch`:
+
+1. **`check`** (no secrets): verifies the repo history with `gitleaks` against [.gitleaks.toml](.gitleaks.toml) (pinned binary + SHA-256), builds `dist/`, and runs `wrangler deploy --dry-run`.
+2. **`deploy`** (`main` only, after `check` passes): builds and uploads assets using the repository-pinned Wrangler version, passing `--keep-vars` and leaving existing custom domains untouched.
+
+#### One-time setup
+
+1. **Create a least-privilege Cloudflare API token** (**My Profile → API Tokens → Create Custom Token**):
+   - **Permissions:** `Account` → `Workers Scripts` → `Edit` *(no Zone or DNS permissions required)*
+   - **Account Resources:** `Include` → your specific Cloudflare account
+2. **Create a `production` GitHub Environment** (**Settings → Environments → New environment → `production`**):
+   - Restrict **Deployment branches and tags** to `main` (and optionally add required reviewers).
+   - Add two **Environment secrets**:
+     - `CLOUDFLARE_API_TOKEN` — the custom API token from step 1
+     - `CLOUDFLARE_ACCOUNT_ID` — your 32-character Cloudflare Account ID (same value as in `wrangler.local.jsonc`)
+   - *(Optional)* Add an **Environment variable** `SITE_URL` if you want to override `siteUrl` in [site.config.json](site.config.json).
+
+### Manual Local Deploy
 
 ```bash
 # Authenticate once locally
 pnpm exec wrangler login
 
 # Build with your production URL and deploy
-SITE_URL=https://your-domain.tld CLOUDFLARE_ACCOUNT_ID=<your-account-id> pnpm deploy
+SITE_URL=https://your-domain.tld CLOUDFLARE_ACCOUNT_ID=<your-account-id> pnpm run deploy
 ```
 
 ## Secret Scanning (Gitleaks Pre-Commit Hook)

@@ -438,7 +438,91 @@
     });
   }
 
-  /* ---------- 8. ⌘K Client-Side Search Palette ---------- */
+  /* ---------- 8. Collapsible Navigation Drawer ---------- */
+  let closeNavMenu = () => {};
+
+  function initNavDrawer() {
+    const toggle = document.querySelector("[data-menu-toggle]");
+    const drawer = document.querySelector("[data-nav-drawer]");
+    const navScrim = document.querySelector("[data-nav-scrim]");
+    const header = document.querySelector("[data-site-header]");
+    if (!toggle || !drawer) return;
+
+    let isOpen = false;
+    let scrimTimer = null;
+
+    function open() {
+      if (isOpen) return;
+      isOpen = true;
+      closeCmd();
+      clearTimeout(scrimTimer);
+      drawer.removeAttribute("inert");
+      drawer.setAttribute("aria-hidden", "false");
+      drawer.classList.add("is-open");
+      toggle.setAttribute("aria-expanded", "true");
+      if (navScrim) {
+        navScrim.hidden = false;
+        requestAnimationFrame(() => navScrim.classList.add("is-open"));
+      }
+    }
+
+    function close(opts = {}) {
+      if (!isOpen) return;
+      isOpen = false;
+      drawer.setAttribute("inert", "");
+      drawer.setAttribute("aria-hidden", "true");
+      drawer.classList.remove("is-open");
+      toggle.setAttribute("aria-expanded", "false");
+      if (navScrim) {
+        navScrim.classList.remove("is-open");
+        clearTimeout(scrimTimer);
+        if (reducedMotion.matches) {
+          navScrim.hidden = true;
+        } else {
+          scrimTimer = setTimeout(() => {
+            if (!isOpen) navScrim.hidden = true;
+          }, 240);
+        }
+      }
+      if (opts.restoreFocus) toggle.focus();
+    }
+
+    closeNavMenu = close;
+
+    toggle.addEventListener("click", () => {
+      if (isOpen) close();
+      else open();
+    });
+
+    if (navScrim) {
+      navScrim.addEventListener("click", () => close());
+    }
+
+    drawer.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => close());
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!isOpen) return;
+      if (header && !header.contains(e.target)) close();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (isOpen && e.key === "Escape") {
+        e.preventDefault();
+        close({ restoreFocus: true });
+      }
+    });
+
+    const desktopMq = window.matchMedia("(min-width: 961px)");
+    const onBpChange = (e) => {
+      if (e.matches) close();
+    };
+    if (desktopMq.addEventListener) desktopMq.addEventListener("change", onBpChange);
+    else desktopMq.addListener(onBpChange);
+  }
+
+  /* ---------- 9. ⌘K Client-Side Search Palette ---------- */
   let searchData = null;
   let searchHits = [];
   let activeIndex = 0;
@@ -510,6 +594,7 @@
 
   async function openCmd() {
     if (!scrim) return;
+    closeNavMenu();
     scrim.hidden = false;
     await ensureSearchData();
     if (cmdInput) {
@@ -576,5 +661,6 @@
     initCodeCopy();
     initTocSpy();
     initImageLightbox();
+    initNavDrawer();
   });
 })();

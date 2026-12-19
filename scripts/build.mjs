@@ -6,6 +6,7 @@ import hljs from "highlight.js";
 
 const ROOT = process.cwd();
 const CONTENT_DIR = path.join(ROOT, "content", "posts");
+const ABOUT_PATH = path.join(ROOT, "content", "about.md");
 const PUBLIC_DIR = path.join(ROOT, "public");
 const ASSETS_DIR = path.join(ROOT, "src", "assets");
 const DIST_DIR = path.join(ROOT, "dist");
@@ -386,6 +387,7 @@ function buildAuthorSchema(config, authorName) {
     name,
   };
   if (isSiteAuthor) {
+    schema.url = resolveUrl(config.siteUrl, "/about/");
     if (config.author?.role) schema.jobTitle = config.author.role;
     if (config.author?.avatarUrl) schema.image = resolveUrl(config.siteUrl, config.author.avatarUrl);
     const sameAs = Object.values(config.social || {}).filter(Boolean);
@@ -494,8 +496,20 @@ function renderLayout({
     { key: "home", label: "Intercepts", href: "/" },
     { key: "topics", label: "Topics", href: "/topics/" },
     { key: "series", label: "Series", href: "/series/" },
+    { key: "about", label: "About", href: "/about/" },
     { key: "rss", label: "RSS", href: "/rss.xml" },
   ];
+
+  const drawerSocialLinks = [
+    config.social?.github
+      ? `<a href="${escapeHtml(config.social.github)}" class="drawer-util-btn" target="_blank" rel="noopener noreferrer">GitHub ↗</a>`
+      : "",
+    config.social?.linkedin
+      ? `<a href="${escapeHtml(config.social.linkedin)}" class="drawer-util-btn" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n                ");
 
   return `<!doctype html>
 <html lang="en" data-theme="${defaultTheme}">
@@ -519,7 +533,7 @@ ${extraHeadLines}
   </script>
 </head>
 <body>
-  <header class="site-top">
+  <header class="site-top" data-site-header>
     <div class="shell-wrap">
       <div class="brand-row">
         <a href="/" class="brand-link" aria-label="${escapeHtml(config.title)} home">
@@ -540,18 +554,56 @@ ${extraHeadLines}
         </nav>
 
         <div class="top-actions">
-          <button type="button" class="search-btn" data-open-cmd>
-            <span>Search posts…</span>
+          <button type="button" class="search-btn" data-open-cmd aria-label="Search posts">
+            <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+            <span class="search-label">Search posts…</span>
             <span class="kbd">⌘K</span>
           </button>
-          ${renderSocialLinks(config.social)}
-          <button type="button" class="sq-btn" data-theme-toggle aria-label="Toggle light or dark theme">
+          <span class="top-social">
+            ${renderSocialLinks(config.social)}
+          </span>
+          <button type="button" class="sq-btn top-theme-btn" data-theme-toggle aria-label="Toggle light or dark theme">
             <span data-theme-label>${defaultTheme === "light" ? "Dark" : "Light"}</span>
+          </button>
+          <button type="button" class="sq-btn menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="site-drawer" aria-label="Toggle navigation menu">
+            <span class="menu-toggle-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="menu-toggle-label">Menu</span>
           </button>
         </div>
       </div>
     </div>
+
+    <div class="nav-drawer" id="site-drawer" data-nav-drawer aria-hidden="true" inert>
+      <div class="nav-drawer-clip">
+        <div class="shell-wrap">
+          <div class="nav-drawer-panel">
+            <nav class="nav-drawer-links" aria-label="Mobile navigation">
+              ${navItems
+                .map(
+                  (item, idx) =>
+                    `<a href="${item.href}" class="drawer-link"${item.key === activeNav ? ' aria-current="page"' : ""}>
+                <span class="drawer-num pixel">${String(idx + 1).padStart(2, "0")}</span>
+                <span class="drawer-label">${item.label}</span>
+                <span class="drawer-arrow" aria-hidden="true">→</span>
+              </a>`
+                )
+                .join("\n              ")}
+            </nav>
+            <div class="nav-drawer-foot">
+              <div class="nav-drawer-social">
+                ${drawerSocialLinks}
+              </div>
+              <button type="button" class="drawer-util-btn" data-theme-toggle aria-label="Toggle light or dark theme">
+                <span>Theme</span>
+                <strong data-theme-label>${defaultTheme === "light" ? "Dark" : "Light"}</strong>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </header>
+  <div class="nav-scrim" data-nav-scrim hidden aria-hidden="true"></div>
 
   <main class="shell-wrap" id="top">
     ${body}
@@ -770,6 +822,24 @@ function renderPostPage(config, post, prevPost, nextPost) {
       </div>`
     : "";
 
+  const authorName = post.author || config.author.name;
+  const isSiteAuthor = !post.author || post.author === config.author.name;
+  const authorBlockHtml = isSiteAuthor
+    ? `<a href="/about/" class="post-author post-author-link" title="About ${escapeHtml(authorName)}">
+            ${renderAvatar(config.author)}
+            <div class="post-author-meta">
+              <strong>${escapeHtml(authorName)}</strong>
+              <span>${escapeHtml(config.author.role)}</span>
+            </div>
+          </a>`
+    : `<div class="post-author">
+            ${renderAvatar(config.author)}
+            <div class="post-author-meta">
+              <strong>${escapeHtml(authorName)}</strong>
+              <span>${escapeHtml(config.author.role)}</span>
+            </div>
+          </div>`;
+
   const body = `
     <div class="post-shell">
       <header class="post-masthead">
@@ -780,13 +850,7 @@ function renderPostPage(config, post, prevPost, nextPost) {
         <h1>${escapeHtml(post.title)}</h1>
         ${post.summary ? `<p class="post-masthead-dek">${escapeHtml(post.summary)}</p>` : ""}
         <div class="post-byline">
-          <div class="post-author">
-            ${renderAvatar(config.author)}
-            <div class="post-author-meta">
-              <strong>${escapeHtml(post.author || config.author.name)}</strong>
-              <span>${escapeHtml(config.author.role)}</span>
-            </div>
-          </div>
+          ${authorBlockHtml}
           ${seriesBadges}
         </div>
       </header>
@@ -972,6 +1036,170 @@ function renderSeriesPage(config, posts) {
   });
 }
 
+function loadAboutPage(config) {
+  if (fs.existsSync(ABOUT_PATH)) {
+    const raw = fs.readFileSync(ABOUT_PATH, "utf8");
+    const { data, content } = matter(raw);
+    const { html, headings } = renderMarkdown(content);
+    return {
+      title: String(data.title || "About the Author"),
+      summary: String(data.summary || data.description || config.subtitle || config.description || ""),
+      tone: resolveTone(data.tone, "autonomy"),
+      updated: data.updated ? formatDate(data.updated) : "",
+      html,
+      headings,
+    };
+  }
+
+  const fallbackMd = `## Background\n\n${config.author?.name || config.title}${config.author?.role ? ` is a ${config.author.role}.` : "."}\n\n${config.description || ""}`;
+  const { html, headings } = renderMarkdown(fallbackMd);
+  return {
+    title: "About the Author",
+    summary: config.subtitle || config.description || "",
+    tone: "moss",
+    updated: "",
+    html,
+    headings,
+  };
+}
+
+function renderAboutPage(config, about, posts, topics) {
+  let h2Count = 0;
+  const tocHtml =
+    about.headings.length > 0
+      ? `<div class="rail-card">
+          <h3 class="rail-head">On this page</h3>
+          <nav class="toc-list" aria-label="Table of contents">
+            ${about.headings
+              .map((h, i) => {
+                const prefix =
+                  h.depth === 2 ? `${String(++h2Count).padStart(2, "0")} · ` : "";
+                return `<a href="#${h.id}" class="toc-link depth-${h.depth}${i === 0 ? " is-active" : ""}">${prefix}${escapeHtml(h.text)}</a>`;
+              })
+              .join("\n            ")}
+          </nav>
+        </div>`
+      : "";
+
+  const socialButtons = [];
+  if (config.social?.github) {
+    socialButtons.push(
+      `<a href="${escapeHtml(config.social.github)}" class="sq-btn" target="_blank" rel="noopener noreferrer">GitHub ↗</a>`
+    );
+  }
+  if (config.social?.linkedin) {
+    socialButtons.push(
+      `<a href="${escapeHtml(config.social.linkedin)}" class="sq-btn" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>`
+    );
+  }
+  socialButtons.push(`<a href="/rss.xml" class="sq-btn">RSS</a>`);
+
+  const focus = config.focusCard;
+  const focusHtml = focus
+    ? `<div class="toned" data-tone="${resolveTone(focus.tone, "")}" style="padding:20px">
+          <div class="callout-head">${escapeHtml(focus.kicker)}</div>
+          <h3 style="margin:0 0 8px;font:600 17px/1.2 var(--font-sans);letter-spacing:-0.02em">
+            ${escapeHtml(focus.title)}
+          </h3>
+          <p style="margin:0;font-size:13.5px;line-height:1.55;opacity:0.9">
+            ${escapeHtml(focus.body)}
+          </p>
+        </div>`
+    : "";
+
+  const authorPosts = posts.filter((p) => !p.author || p.author === config.author?.name);
+  const recentPosts = authorPosts.slice(0, 3);
+  const recentHtml =
+    recentPosts.length > 0
+      ? `<section class="about-recent" aria-label="Recent intercepts">
+          <div class="section-bar">
+            <h2 class="section-title">Recent intercepts</h2>
+            <a href="/" class="sq-btn">All intercepts →</a>
+          </div>
+          <div class="dispatch-grid">
+            ${recentPosts.map(renderPostCard).join("\n")}
+          </div>
+        </section>`
+      : "";
+
+  const body = `
+    <div class="post-shell">
+      <header class="post-masthead">
+        <div class="card-meta" style="margin-bottom:0">
+          <span class="tag" data-tone="${about.tone}">Author Profile</span>
+          <span class="meta-date">${String(authorPosts.length).padStart(2, "0")} ${authorPosts.length === 1 ? "INTERCEPT" : "INTERCEPTS"} / ${topics.length} ${topics.length === 1 ? "TOPIC" : "TOPICS"}</span>
+        </div>
+        <h1>${escapeHtml(about.title)}</h1>
+        ${about.summary ? `<p class="post-masthead-dek">${escapeHtml(about.summary)}</p>` : ""}
+        <div class="post-byline">
+          <div class="post-author about-author">
+            ${renderAvatar(config.author)}
+            <div class="post-author-meta">
+              <strong>${escapeHtml(config.author.name)}</strong>
+              <span>${escapeHtml(config.author.role)}</span>
+            </div>
+          </div>
+          <div class="about-actions">
+            ${socialButtons.join("\n            ")}
+          </div>
+        </div>
+      </header>
+
+      <div class="prose-layout">
+        <article class="prose-sheet">
+          ${about.html}
+        </article>
+
+        <aside class="prose-rail" aria-label="Author context">
+          ${tocHtml}
+          ${focusHtml}
+          <div class="stat-grid">
+            <div class="stat-box toned" data-tone="moss">
+              <div class="stat-val">${String(authorPosts.length).padStart(2, "0")}</div>
+              <div class="stat-lbl">${authorPosts.length === 1 ? "Intercept" : "Intercepts"}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val">${String(topics.length).padStart(2, "0")}</div>
+              <div class="stat-lbl">${topics.length === 1 ? "Topic" : "Topics"}</div>
+            </div>
+          </div>
+          <a href="/" class="sq-btn" style="width:100%;justify-content:space-between;padding:0 16px;height:42px">
+            <span>← All intercepts</span>
+            <span class="mono">/</span>
+          </a>
+        </aside>
+      </div>
+
+      ${recentHtml}
+    </div>
+  `;
+
+  const aboutDesc = about.summary || `About ${config.author?.name || config.title}.`;
+  return renderLayout({
+    config,
+    pageTitle: about.title,
+    description: aboutDesc,
+    canonicalPath: "/about/",
+    activeNav: "about",
+    ogType: "profile",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "ProfilePage",
+      name: `${about.title} · ${config.title}`,
+      description: aboutDesc,
+      url: resolveUrl(config.siteUrl, "/about/"),
+      inLanguage: "en",
+      mainEntity: buildAuthorSchema(config),
+      isPartOf: {
+        "@type": "WebSite",
+        name: config.title,
+        url: resolveUrl(config.siteUrl, "/"),
+      },
+    },
+    body,
+  });
+}
+
 function renderNotFoundPage(config) {
   const body = `
     <div class="empty-well">
@@ -1024,7 +1252,7 @@ ${items}
 `;
 }
 
-function renderSitemap(config, posts) {
+function renderSitemap(config, posts, aboutLastMod) {
   const base = config.siteUrl.replace(/\/$/, "");
   const latestMod = posts
     .map((p) => p.updated || p.date)
@@ -1035,6 +1263,7 @@ function renderSitemap(config, posts) {
     { loc: `${base}/`, lastmod: latestMod },
     { loc: `${base}/topics/`, lastmod: latestMod },
     { loc: `${base}/series/`, lastmod: latestMod },
+    { loc: `${base}/about/`, lastmod: aboutLastMod || latestMod },
     ...posts.map((p) => ({ loc: `${base}${p.url}`, lastmod: p.updated || p.date })),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -1127,7 +1356,10 @@ export function buildSite() {
   const posts = [...parsed].reverse();
   const topics = [...new Set(posts.map((p) => p.topic))];
 
-  // Write index, topics, series, 404
+  // Load About page
+  const about = loadAboutPage(config);
+
+  // Write index, topics, series, about, 404
   fs.writeFileSync(path.join(DIST_DIR, "index.html"), renderHomePage(config, posts, topics));
 
   ensureDir(path.join(DIST_DIR, "topics"));
@@ -1135,6 +1367,9 @@ export function buildSite() {
 
   ensureDir(path.join(DIST_DIR, "series"));
   fs.writeFileSync(path.join(DIST_DIR, "series", "index.html"), renderSeriesPage(config, posts));
+
+  ensureDir(path.join(DIST_DIR, "about"));
+  fs.writeFileSync(path.join(DIST_DIR, "about", "index.html"), renderAboutPage(config, about, posts, topics));
 
   fs.writeFileSync(path.join(DIST_DIR, "404.html"), renderNotFoundPage(config));
 
@@ -1149,7 +1384,7 @@ export function buildSite() {
 
   // Write RSS, sitemap, robots.txt, and client search index
   fs.writeFileSync(path.join(DIST_DIR, "rss.xml"), renderRss(config, posts));
-  fs.writeFileSync(path.join(DIST_DIR, "sitemap.xml"), renderSitemap(config, posts));
+  fs.writeFileSync(path.join(DIST_DIR, "sitemap.xml"), renderSitemap(config, posts, about.updated));
   fs.writeFileSync(path.join(DIST_DIR, "robots.txt"), renderRobotsTxt(config));
 
   const searchIndex = posts.map((p) => ({

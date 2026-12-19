@@ -28,7 +28,7 @@ I honestly hate the words "agents" or "agentic". Though, not as much as I hate t
 
 Or, how about how research labs have hijacked AGI to mean something entirely different than the commonly accepted definition prior to the advent of GPT models. Now we have to use ASI to refer to the thing we all previously referred to as AGI? 
 
-Wait, what's this RSI thing? Another acryonym I have to remember?! I'm tired, boss. That goat farm has never looked so enticing.
+Wait, what's this RSI thing? Another acronym I have to remember?! I'm tired, boss. That goat farm has never looked so enticing.
 :::
 
 ### Scenario: Detection Triage Agent with Prompt Injection in Payloads
@@ -98,14 +98,15 @@ Some important notes from this:
 2. The control pane checks in with every agent via a sensor on a given timeframe. If that heartbeat fails, or an agent obscures visibility, the run is terminated.
 3. Our sandbox is tiered. Not all workloads require strict adherence to our preference for MicroVMs.
 4. Container workloads are backed by gVisor, to provide that additional user-space kernel to intercept and manage system calls. We also leverage this to enforce some policies and behavior signatures. Those same signatures are enforced using a different mechanism for MicroVMs.
-5. Workload nodes are distributed and on separate hardware than control plane nodes; workload nodes also support running local only models in a sidecar for nodes with hardware acceleration. Workload nodes can be scaled horizontally, or vertically. One control plane node can support up to 100 workload nodes, running thousands of distributed agents. Control plane HA support and horizontal scaling is in development.
+5. Workload nodes are distributed and on separate hardware than control plane nodes; workload nodes also support running local only models in a sidecar for nodes with hardware acceleration. Workload nodes can be scaled horizontally, or vertically. 
+6. One control plane node can support up to 100 workload nodes, running thousands of distributed agents. Control plane HA support and horizontal scaling is in development.
 
 [You can also view this as SVG if expanding is still too blurry.](/post_images/high-level-sandboxing-architecture.svg)
 
 :::amber For Thought
 Some weird food for thought here. In my evals and red-teaming of our sandbox, when we told agents they were in a jail, they were more likely to attempt to breakout. When we ommitted that, they just assumed failures were transient or misconfigurations, and went on about their day.
 
-We could not use Mythos 5.x or Opus 5.x due to Anthropic not approving our red team access. Instead, we used use open-weight models like Kimi K3, GLM 5.3, and older closed models like Opus 4.8. Evals and read-teaming also included use of ablated GLM 5.3. 
+We could not use Mythos 5.x or Opus 5.x due to Anthropic not approving our red team access. Instead, we used open-weight models like Kimi K3, GLM 5.3, and older closed models like Opus 4.8. Evals and read-teaming also included use of ablated GLM 5.3. 
 
 Prior to red teaming and evals, vulnerability research agents using Mythos 5.1, Mythos 5.2, Opus 5.5, GLM 5.3 (alongside it's ablated counterpart), and Kimi K3 were used to identify vulnerabilities and bugs. I did experiment with GPT models, but was unhappy with the quality of results without Daybreak access. Mythos models were accessed under Anthropic's CVP Defense Access program.
 :::
